@@ -35,7 +35,6 @@ import org.json.JSONObject;
 public class Login extends AppCompatActivity implements InputFilter {
 
     private EditText etuser, etname, etp1, etp2;
-    private Boolean existe;
     private String user, pass, name;
     private RequestQueue rq;
 
@@ -87,75 +86,81 @@ public class Login extends AppCompatActivity implements InputFilter {
      */
     public void crear(View v) {
         if (etp1.getText().toString().equals(etp2.getText().toString())) {
-            existe = false;
             String url = Constants.BASE_URL + "consultar.php?user=" + etuser.getText().toString();
 
             JsonArrayRequest r = new JsonArrayRequest(Request.Method.GET, url, null,
                     response -> {
                         if (response.length() == 1) {
-                            existe = true;
+                            Toast.makeText(this, "El usuario ya existe", Toast.LENGTH_SHORT).show();
+                        } else {
+                            registrarUsuario();
                         }
                     },
-                    error -> Toast.makeText(this, "El nombre de usuario ya está en uso", Toast.LENGTH_SHORT).show());
+                    error -> Toast.makeText(this, "Error de conexión", Toast.LENGTH_SHORT).show());
             rq.add(r);
-
-            if (!existe) {
-                url = Constants.BASE_URL + "insert.php";
-                JSONObject param = new JSONObject();
-                try {
-                    param.put("user", etuser.getText().toString());
-                    param.put("name", etname.getText().toString());
-                    param.put("pass", etp1.getText().toString());
-                } catch (JSONException e) {
-                    throw new RuntimeException(e);
-                }
-
-                JsonObjectRequest request = new JsonObjectRequest(Request.Method.POST,
-                        url,
-                        param,
-                        response -> {
-                            try {
-                                if (response.get("ans").toString().equals("ok")) {
-                                    Toast.makeText(Login.this, "Los datos se cargaron correctamente", Toast.LENGTH_SHORT).show();
-                                    user = etuser.getText().toString();
-                                    pass = etp1.getText().toString();
-                                    name = etname.getText().toString();
-                                    etname.setText("");
-                                    etp1.setText("");
-                                    etp2.setText("");
-                                    etuser.setText("");
-
-                                    Intent intent = new Intent();
-                                    intent.putExtra("opcion", 0);
-                                    intent.putExtra("user", user);
-                                    intent.putExtra("pass", pass);
-                                    intent.putExtra("name", name);
-                                    intent.putExtra("creac", 0);
-                                    setResult(Activity.RESULT_OK, intent);
-                                    finish();
-
-                                    String welcomeMessage = "¡Bienvenido a Formula, " + name +
-                                            "! Para crear un nuevo juego, ve a la sección con el signo +. Puedes buscar juegos en la sección home.";
-                                    createNotification(user, welcomeMessage);
-                                } else {
-                                    Toast.makeText(Login.this, "Error en el servidor", Toast.LENGTH_SHORT).show();
-                                }
-                            } catch (JSONException e) {
-                                throw new RuntimeException(e);
-                            }
-                        }, error -> {
-                    Intent intent = new Intent(this, NoConection.class);
-                    startActivity(intent);
-                });
-                rq.add(request);
-            } else {
-                Toast.makeText(this, "El usuario ya existe", Toast.LENGTH_SHORT).show();
-            }
         } else {
             Toast.makeText(this, "Las contraseñas son diferentes", Toast.LENGTH_SHORT).show();
             etp1.setText("");
             etp2.setText("");
         }
+    }
+
+    /**
+     * Registra al usuario nuevo en el servidor (insert.php).
+     * Se llama solo después de que consultar.php confirmó que el nombre no existe.
+     * Antes la decisión se tomaba con un `if (!existe)` inmediato, que corría antes
+     * de que llegara la respuesta de consultar.php (condición de carrera: siempre
+     * intentaba insertar y fallaba si el usuario ya existía).
+     */
+    private void registrarUsuario() {
+        String url = Constants.BASE_URL + "insert.php";
+        JSONObject param = new JSONObject();
+        try {
+            param.put("user", etuser.getText().toString());
+            param.put("name", etname.getText().toString());
+            param.put("pass", etp1.getText().toString());
+        } catch (JSONException e) {
+            throw new RuntimeException(e);
+        }
+
+        JsonObjectRequest request = new JsonObjectRequest(Request.Method.POST,
+                url,
+                param,
+                response -> {
+                    try {
+                        if (response.get("ans").toString().equals("ok")) {
+                            Toast.makeText(Login.this, "Los datos se cargaron correctamente", Toast.LENGTH_SHORT).show();
+                            user = etuser.getText().toString();
+                            pass = etp1.getText().toString();
+                            name = etname.getText().toString();
+                            etname.setText("");
+                            etp1.setText("");
+                            etp2.setText("");
+                            etuser.setText("");
+
+                            Intent intent = new Intent();
+                            intent.putExtra("opcion", 0);
+                            intent.putExtra("user", user);
+                            intent.putExtra("pass", pass);
+                            intent.putExtra("name", name);
+                            intent.putExtra("creac", 0);
+                            setResult(Activity.RESULT_OK, intent);
+                            finish();
+
+                            String welcomeMessage = "¡Bienvenido a Formula, " + name +
+                                    "! Para crear un nuevo juego, ve a la sección con el signo +. Puedes buscar juegos en la sección home.";
+                            createNotification(user, welcomeMessage);
+                        } else {
+                            Toast.makeText(Login.this, "Error en el servidor", Toast.LENGTH_SHORT).show();
+                        }
+                    } catch (JSONException e) {
+                        throw new RuntimeException(e);
+                    }
+                }, error -> {
+            Intent intent = new Intent(this, NoConection.class);
+            startActivity(intent);
+        });
+        rq.add(request);
     }
 
     /**

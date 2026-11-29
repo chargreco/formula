@@ -13,8 +13,9 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.android.volley.RequestQueue;
-import com.android.volley.toolbox.Volley;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.util.List;
 
@@ -23,16 +24,25 @@ import java.util.List;
  * Relacionar Columnas y Memorama ({@link Preg1a1}).
  * Permite agregar, editar y eliminar ítems dinámicamente y construir el payload JSON a enviar al servidor.
  *
+ * CORREGIDO (29 nov 2026) — causa del bug "al agregar una pregunta se borran las anteriores":
+ * antes se agregaba un TextWatcher NUEVO en cada onBindViewHolder sin quitar los anteriores.
+ * Al agregar una pregunta (notifyDataSetChanged) o hacer scroll, el RecyclerView recicla los
+ * ViewHolder y los watchers viejos seguían vivos apuntando al objeto de OTRA posición: cada
+ * tecla o cada setText() escribía en la pregunta equivocada o la vaciaba. Ahora cada EditText
+ * tiene UN SOLO TextWatcher, creado una vez en onCreateViewHolder, que escribe en el modelo
+ * según holder.getAdapterPosition() en el momento del evento.
+ * También se corrigió el botón de eliminar (usaba la posición capturada en el bind, que quedaba
+ * vieja al agregar/quitar ítems) y post() ahora usa JSONObject/JSONArray, que escapa comillas
+ * y saltos de línea: antes se concatenaba texto a mano y una comilla en la pregunta rompía
+ * el JSON guardado en la base de datos.
+ *
  * @author Eduardo
- * @version 1.0
+ * @version 1.1
  */
 public class Preguntas1a1Adapter extends RecyclerView.Adapter<Preguntas1a1Adapter.ViewHolder> {
 
-    /** Lista dinámica de pares de pregunta y respuesta. */
+    /** Lista actual de pares de pregunta y respuesta. */
     private final List<Pregunta1a1> pregunta1a1List;
-
-    /** Cola de peticiones Volley. */
-    private RequestQueue requestQueue;
 
     /** Contexto de la aplicación. */
     private Context context;
@@ -45,7 +55,6 @@ public class Preguntas1a1Adapter extends RecyclerView.Adapter<Preguntas1a1Adapte
      */
     public Preguntas1a1Adapter(Context context, List<Pregunta1a1> pregunta1a1List) {
         this.pregunta1a1List = pregunta1a1List;
-        this.requestQueue = Volley.newRequestQueue(context);
         this.context = context;
     }
 
@@ -53,7 +62,28 @@ public class Preguntas1a1Adapter extends RecyclerView.Adapter<Preguntas1a1Adapte
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.layout_p1a1, parent, false);
-        return new ViewHolder(view);
+        ViewHolder holder = new ViewHolder(view);
+
+        // Un solo TextWatcher por campo, creado una vez. Escribe en el modelo
+        // de la posición ACTUAL del holder, no de la que tenía cuando se creó.
+        holder.preg1a1.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                int pos = holder.getAdapterPosition();
+                if (pos != RecyclerView.NO_POSITION) pregunta1a1List.get(pos).setQust(s.toString());
+            }
+        });
+        holder.resp1a1.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                int pos = holder.getAdapterPosition();
+                if (pos != RecyclerView.NO_POSITION) pregunta1a1List.get(pos).setAsw(s.toString());
+            }
+        });
+
+        return holder;
     }
 
     @Override
@@ -64,38 +94,14 @@ public class Preguntas1a1Adapter extends RecyclerView.Adapter<Preguntas1a1Adapte
         holder.preg1a1.setText(p1a1.getQust());
         holder.resp1a1.setText(p1a1.getAsw());
 
-        // Escuchadores de texto para sincronizar la edición del usuario con el modelo de datos
-        holder.preg1a1.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                p1a1.setQust(s.toString());
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {}
-        });
-
-        holder.resp1a1.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                p1a1.setAsw(s.toString());
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {}
-        });
-
         // Eliminar elemento de la lista al presionar el botón de descarte
         holder.exitp1a1.setOnClickListener(v -> {
-            pregunta1a1List.remove(position);
-            notifyItemRemoved(position);
-            notifyItemRangeChanged(position, pregunta1a1List.size());
+            int pos = holder.getAdapterPosition();
+            if (pos != RecyclerView.NO_POSITION) {
+                pregunta1a1List.remove(pos);
+                notifyItemRemoved(pos);
+                notifyItemRangeChanged(pos, pregunta1a1List.size());
+            }
         });
     }
 
@@ -125,19 +131,25 @@ public class Preguntas1a1Adapter extends RecyclerView.Adapter<Preguntas1a1Adapte
 
     /**
      * Serializa la lista actual de preguntas 1 a 1 a un formato en cadena JSON apto para ser enviado al servidor PHP.
+     * Usa JSONObject/JSONArray para que comillas, diagonales y saltos de línea queden escapados.
+     * Las parejas con la pregunta vacía se saltan (antes se guardaba siempre el ítem vacío inicial).
      *
      * @return Cadena formateada en JSON (ej. {@code [{"preg":"...","resp":"..."},...]}).
      */
     public String post() {
-        StringBuilder jsonform = new StringBuilder("[");
-        for (int i = 0; i < pregunta1a1List.size(); i++) {
-            Pregunta1a1 p1a1 = pregunta1a1List.get(i);
-            jsonform.append("{\"preg\":\"").append(p1a1.getQust()).append("\",");
-            jsonform.append("\"resp\":\"").append(p1a1.getAsw()).append("\"}");
-            if (i != pregunta1a1List.size() - 1) jsonform.append(",");
+        JSONArray arr = new JSONArray();
+        for (Pregunta1a1 p1a1 : pregunta1a1List) {
+            if (p1a1.getQust() == null || p1a1.getQust().trim().isEmpty()) continue;
+            try {
+                JSONObject o = new JSONObject();
+                o.put("preg", p1a1.getQust());
+                o.put("resp", p1a1.getAsw());
+                arr.put(o);
+            } catch (JSONException e) {
+                e.printStackTrace();
+            }
         }
-        jsonform.append("]");
-        return jsonform.toString();
+        return arr.toString();
     }
 
     /**

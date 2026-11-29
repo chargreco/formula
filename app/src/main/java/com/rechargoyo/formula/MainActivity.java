@@ -31,7 +31,6 @@ import com.android.volley.Request;
 import com.android.volley.RequestQueue;
 import com.android.volley.Response;
 import com.android.volley.VolleyError;
-import com.android.volley.toolbox.JsonArrayRequest;
 import com.android.volley.toolbox.JsonObjectRequest;
 import com.android.volley.toolbox.StringRequest;
 import com.android.volley.toolbox.Volley;
@@ -136,7 +135,6 @@ public class MainActivity extends AppCompatActivity {
             int itemId = item.getItemId();
             if (itemId == id.home) {
                 replaceFragment(new HomeFragment());
-                getAll();
             } else if (itemId == id.formula) {
                 SharedPreferences sp = getSharedPreferences("info", Context.MODE_PRIVATE);
                 user = sp.getString("user", "");
@@ -146,7 +144,6 @@ public class MainActivity extends AppCompatActivity {
                 } else {
                     replaceFragment(new FormulaFragment());
                 }
-                getAll();
             } else if (itemId == id.perfil) {
                 SharedPreferences sp = getSharedPreferences("info", Context.MODE_PRIVATE);
                 user = sp.getString("user", "");
@@ -156,7 +153,6 @@ public class MainActivity extends AppCompatActivity {
                 } else {
                     replaceFragment(new PerfilFragment());
                 }
-                getAll();
             }
             return true;
         });
@@ -171,7 +167,6 @@ public class MainActivity extends AppCompatActivity {
                 bottomNavigationView.setSelectedItemId(id.formula);
                 replaceFragment(new FormulaFragment());
             }
-            getAll();
         });
     }
 
@@ -335,7 +330,7 @@ public class MainActivity extends AppCompatActivity {
      */
     public void getAll() {
         String url = Constants.BASE_URL + "conect.php";
-        JsonArrayRequest r = new JsonArrayRequest(Request.Method.GET, url, null,
+        JsonObjectRequest r = new JsonObjectRequest(Request.Method.GET, url, null,
                 response -> {},
                 error -> {
                     Intent intent = new Intent(this, NoConection.class);

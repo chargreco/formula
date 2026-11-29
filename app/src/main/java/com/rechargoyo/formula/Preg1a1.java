@@ -89,7 +89,7 @@ public class Preg1a1 extends AppCompatActivity implements View.OnClickListener {
 
         add.setOnClickListener(v -> {
             pregunta1a1.add(new Pregunta1a1("", ""));
-            preguntas1a1Adapter.notifyDataSetChanged();
+            preguntas1a1Adapter.notifyItemInserted(pregunta1a1.size() - 1);
         });
 
         formula1a1.setOnClickListener(this);
