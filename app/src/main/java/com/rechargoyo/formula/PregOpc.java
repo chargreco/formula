@@ -89,7 +89,7 @@ public class PregOpc extends AppCompatActivity implements View.OnClickListener {
 
         add.setOnClickListener(v -> {
             preguntaOpc.add(new PreguntaOpc("", "", "", "", ""));
-            preguntasOpcAdapter.notifyDataSetChanged();
+            preguntasOpcAdapter.notifyItemInserted(preguntaOpc.size() - 1);
         });
 
         formulaOpc.setOnClickListener(this);

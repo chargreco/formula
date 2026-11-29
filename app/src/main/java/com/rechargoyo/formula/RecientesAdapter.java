@@ -2,6 +2,7 @@ package com.rechargoyo.formula;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -121,7 +122,8 @@ public class RecientesAdapter extends RecyclerView.Adapter<RecientesAdapter.View
             updateTextViewLikes(holder);
 
             int recienteId = reciente.getIdReciente();
-            String user = "user";
+            SharedPreferences sp = v.getContext().getSharedPreferences("info", Context.MODE_PRIVATE);
+            String user = sp.getString("user", "");
             String url = Constants.BASE_URL + "like_toggle.php?user=" + user + "&reciente_id=" + recienteId;
 
             JsonObjectRequest jsonRequest = new JsonObjectRequest(
