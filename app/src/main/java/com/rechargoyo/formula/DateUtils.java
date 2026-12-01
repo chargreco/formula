@@ -9,6 +9,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.TimeZone;
 
 /**
  * Clase de utilidad para formatear cadenas de fecha y hora recibidas desde el servidor
@@ -29,6 +30,9 @@ public class DateUtils {
     @SuppressLint("SimpleDateFormat")
     public static String formatDate(String inputDate) {
         SimpleDateFormat initialFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+        // El servidor guarda las fechas en UTC; se parsea en UTC para que la diferencia
+        // con la hora del teléfono sea correcta.
+        initialFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
         Date date;
 
         try {
@@ -46,6 +50,11 @@ public class DateUtils {
         long diffMinutes = ChronoUnit.MINUTES.between(dateTime, now);
         long diffHours = ChronoUnit.HOURS.between(dateTime, now);
         long diffDays = ChronoUnit.DAYS.between(dateTime, now);
+
+        // Si la fecha viene del futuro (p. ej. por desfase de relojes), no mostrar minutos negativos
+        if (diffMinutes < 0) {
+            return "Justo ahora";
+        }
 
         if (diffDays == 0) {
             if (diffMinutes == 0) {
