@@ -15,9 +15,10 @@ public class Constants {
      * Configuración habitual:
      * - Emulador de Android Studio: "http://10.0.2.2/formula/"
      * - Dispositivo físico en red Wi-Fi: "http://192.168.0.5/formula/"
+     * - Servidor de presentación (amigo): "https://akandix.com/formula/"
      * - Servidor de producción remoto: "https://prototipoformula.fun/"
      */
-    public static final String BASE_URL = "http://192.168.0.5/formula/";
+    public static final String BASE_URL = "https://akandix.com/formula/";
 
     /**
      * Constructor privado para evitar la instanciación de la clase utilitaria.
