@@ -70,8 +70,10 @@ public class HomeFragment extends Fragment {
         try {
             gameId = 0;
             try {
-                // Conversión de código hexadecimal inverso a ID decimal de base de datos
-                gameId = 1000000 - Integer.parseInt(query, 16);
+                // Conversión de código hexadecimal inverso a ID decimal de base de datos.
+                // Los códigos de 8 dígitos (p. ej. FFFFFFFE) superan Integer.MAX_VALUE y
+                // se parsean como long para recuperar el id exacto.
+                gameId = (int) (1000000L - Long.parseLong(query, 16));
             } catch (NumberFormatException e) {
                 Toast.makeText(requireContext(), "Error: La cadena no es un número hexadecimal válido.", Toast.LENGTH_SHORT).show();
                 return;
